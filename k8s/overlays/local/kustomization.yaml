@@ -11,3 +11,10 @@ images:
   - {name: iot-pipeline/ml-server, newTag: local}
   - {name: iot-pipeline/inference-consumer, newTag: local}
   - {name: iot-pipeline/db-consumer, newTag: local}
+patches:
+  # Reserve little CPU, so everything fits on a 2-CPU machine such as a CI runner.
+  - target: {kind: Deployment|StatefulSet|Job}
+    patch: |
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/cpu
+        value: 50m
