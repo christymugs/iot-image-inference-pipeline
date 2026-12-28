@@ -1,0 +1,18 @@
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "src/ml_server", "src/inference_consumer", "src/db_consumer", "src/iot_camera"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "SIM"]
+ignore = [
+  "S311", # random is used for jitter and test data, not for security
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]
+"benchmarks/*" = ["S603", "S607"] # runs docker with fixed arguments
+
+[tool.pytest.ini_options]
+addopts = "-ra"
+pythonpath = ["src", "src/ml_server", "src/inference_consumer", "src/db_consumer", "src/iot_camera"]

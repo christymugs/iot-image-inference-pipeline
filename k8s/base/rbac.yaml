@@ -1,0 +1,44 @@
+# No workload calls the Kubernetes API, so none of them gets a token.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: pipeline-workload
+automountServiceAccountToken: false
+---
+# For people or CI jobs that operate the pipeline. It is limited to this
+# namespace and cannot read Secrets or change RBAC.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: pipeline-operator
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: pipeline-operator
+rules:
+  - apiGroups: [""]
+    resources: [pods, pods/log, services, events, configmaps, persistentvolumeclaims]
+    verbs: [get, list, watch]
+  - apiGroups: [apps]
+    resources: [deployments, statefulsets]
+    verbs: [get, list, watch, patch]
+  - apiGroups: [apps]
+    resources: [deployments/scale]
+    verbs: [get, patch, update]
+  - apiGroups: [batch]
+    resources: [jobs]
+    verbs: [get, list, watch, create, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: pipeline-operator
+subjects:
+  - kind: ServiceAccount
+    name: pipeline-operator
+roleRef:
+  kind: Role
+  name: pipeline-operator
+  apiGroup: rbac.authorization.k8s.io

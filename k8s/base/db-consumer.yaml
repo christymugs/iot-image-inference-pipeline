@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: db-consumer
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: db-consumer}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: db-consumer}
+    spec:
+      serviceAccountName: pipeline-workload
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: db-consumer
+          image: iot-pipeline/db-consumer
+          ports: [{name: metrics, containerPort: 8000}]
+          envFrom: [{configMapRef: {name: pipeline-config}}]
+          env:
+            - name: MONGO_APP_USERNAME
+              valueFrom: {secretKeyRef: {name: pipeline-secrets, key: MONGO_APP_USERNAME}}
+            - name: MONGO_APP_PASSWORD
+              valueFrom: {secretKeyRef: {name: pipeline-secrets, key: MONGO_APP_PASSWORD}}
+            - name: MONGO_URI
+              value: mongodb://$(MONGO_APP_USERNAME):$(MONGO_APP_PASSWORD)@mongodb:27017/$(MONGO_DATABASE)
+          startupProbe:
+            httpGet: {path: /readyz, port: metrics}
+            periodSeconds: 3
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /readyz, port: metrics}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /healthz, port: metrics}
+            periodSeconds: 20
+            timeoutSeconds: 3
+          resources:
+            requests: {cpu: 100m, memory: 96Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}

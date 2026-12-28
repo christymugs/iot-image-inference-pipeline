@@ -1,0 +1,6 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: iot-pipeline
+resources: [camera.yaml]
+images:
+  - {name: iot-pipeline/iot-camera, newTag: local}

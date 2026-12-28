@@ -1,0 +1,9 @@
+-r src/ml_server/requirements.txt
+-r src/inference_consumer/requirements.txt
+-r src/db_consumer/requirements.txt
+-r src/iot_camera/requirements.txt
+# CI installs the CPU build of torch first; see .github/workflows/ci.yml.
+torch==2.16.0
+pytest==9.2.0
+pyyaml
+ruff==0.17.8

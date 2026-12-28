@@ -1,85 +1,83 @@
-# TO RUN:
-#           python ml_server.py <IP Address of 1 Bootstrap Server>
+"""Stateless HTTP inference service for CIFAR-10 images."""
 
-import sys
+from __future__ import annotations
+
+import logging
+import time
+from pathlib import Path
+
 import torch
-import torchvision.models as models
-import torchvision.transforms as transforms
-from PIL import Image
-import io
-from flask import Flask, request, jsonify
-from confluent_kafka import Producer
-import json
-import base64
+from flask import Flask, Response, jsonify, request
+from PIL import Image, UnidentifiedImageError
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 
-# Load a pretrained ResNet model
-model = models.resnet18(pretrained=True)
-model.eval()
+from common import config
+from common.messages import InvalidMessage, decode_image, image_bytes
+from model import CLASSES, load_model, preprocess
 
-# Define image transformations to match ResNet input requirements
-transform = transforms.Compose([
-    transforms.Resize(256),
-    transforms.CenterCrop(224),
-    transforms.ToTensor(),
-    transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
-])
+logger = logging.getLogger("ml_server")
 
-# Flask app for inference
-app = Flask(__name__)
+PREDICTIONS = Counter("ml_predictions_total", "Predictions by class", ["predicted_class"])
+REJECTED = Counter("ml_rejected_total", "Requests rejected as invalid")
+MODEL_SECONDS = Histogram(
+    "ml_model_seconds",
+    "Preprocessing and forward pass duration",
+    buckets=(0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1),
+)
 
-def send_inference_to_kafka(record):
-    print(record)
-    message = {
-        'ID': str(record['id']),
-        'inferred_value': record['inferred_value']
-    }
 
-    # Send the message to the 'inference_result' topic
-    try:
-        producer.produce('inference_result', json.dumps(message).encode('utf-8'))
-        producer.flush()
-    except Exception as e:
-        print(f"Failed to send message to Kafka: {e}")
+def create_app(model: torch.nn.Module | None = None) -> Flask:
+    torch.set_num_threads(config.env("TORCH_THREADS", 1, int))
+    # Small limit: the pipeline only handles thumbnails.
+    Image.MAX_IMAGE_PIXELS = 4_000_000
+    if model is None:
+        default = Path(__file__).parent / "weights" / "cifar_resnet.pt"
+        model = load_model(config.env("MODEL_PATH", str(default)))
+    version = config.env("MODEL_VERSION", "cifar-resnet20x2-v1")
 
-def process_image(image_bytes):
-    image = Image.open(io.BytesIO(image_bytes)).convert("RGB")  # Ensure image is in RGB format
-    image = transform(image).unsqueeze(0)  # Add batch dimension
-    return image
+    app = Flask(__name__)
+    app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024
 
-@app.route('/predict', methods=['POST'])
-def predict():
-    # print(request.json)
-    json_data = request.json  # Access the JSON directly
-    image_data = json_data.get("Data")
-    
-    # Decode the base64 image
-    try:
-        image_bytes = base64.b64decode(image_data)
-    except Exception as e:
-        return jsonify({'error': 'Invalid image data'}), 400
+    @app.post("/predict")
+    def predict():
+        try:
+            message = decode_image(request.get_data())
+            started = time.perf_counter()
+            batch = preprocess(image_bytes(message))
+        except (
+            InvalidMessage,
+            UnidentifiedImageError,
+            Image.DecompressionBombError,
+            OSError,
+        ) as exc:
+            REJECTED.inc()
+            return jsonify(error=str(exc)), 400
+        with torch.inference_mode():
+            probabilities = model(batch).softmax(dim=1)[0]
+        confidence, index = probabilities.max(dim=0)
+        label = CLASSES[int(index)]
+        MODEL_SECONDS.observe(time.perf_counter() - started)
+        PREDICTIONS.labels(label).inc()
+        return jsonify(
+            ID=message["ID"],
+            inferred_value=label,
+            class_index=int(index),
+            confidence=round(float(confidence), 4),
+            model_version=version,
+        )
 
-    image_tensor = process_image(image_bytes)
+    @app.get("/healthz")
+    @app.get("/readyz")
+    def health():
+        # The model is loaded before the server starts to listen.
+        return jsonify(status="ok", model_version=version)
 
-    with torch.no_grad():
-        outputs = model(image_tensor)
-        _, predicted_class = outputs.max(1)
+    @app.get("/metrics")
+    def metrics():
+        return Response(generate_latest(), content_type=CONTENT_TYPE_LATEST)
 
-    # Prepare inference result
-    result = {
-        'id': json_data['ID'],  # DB entry ID
-        'inferred_value': predicted_class.item()
-    }
+    return app
 
-    # Send result to Kafka for DB consumer
-    send_inference_to_kafka(result)
 
-    return jsonify({'predicted_class': predicted_class.item()})
-
-if __name__ == '__main__':
-    bootstrap_host_and_port = sys.argv[1] + ":9092"
-    # Kafka producer configuration
-    producer_config = {
-        'bootstrap.servers': bootstrap_host_and_port  # Adjust this to your Kafka broker
-    }
-    producer = Producer(producer_config)
-    app.run(host='0.0.0.0', port=5000)
+if __name__ == "__main__":
+    create_app().run(host="127.0.0.1", port=5000)

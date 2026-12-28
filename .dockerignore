@@ -1,0 +1,5 @@
+*
+!ml/prepare_data.py
+!src/common
+!src/iot_camera
+**/__pycache__

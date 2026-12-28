@@ -1,0 +1,22 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: iot-pipeline
+resources:
+  - namespace.yaml
+  - rbac.yaml
+  - network-policy.yaml
+  - kafka.yaml
+  - mongodb.yaml
+  - ml-server.yaml
+  - inference-consumer.yaml
+  - db-consumer.yaml
+configMapGenerator:
+  - name: pipeline-config
+    literals:
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - ML_SERVER_URL=http://ml-server:5000
+      - MONGO_DATABASE=iot
+  - name: kafka-scripts
+    files: [create-topics.sh]
+  - name: mongo-init
+    files: [init.js=mongo-init.js]

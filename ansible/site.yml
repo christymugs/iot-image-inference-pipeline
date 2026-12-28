@@ -1,0 +1,20 @@
+---
+- name: Prepare every node
+  hosts: server:agents
+  become: true
+  roles: [common]
+
+- name: Install the Kubernetes server
+  hosts: server
+  become: true
+  roles: [k3s_server]
+
+- name: Join the workers
+  hosts: agents
+  become: true
+  roles: [k3s_agent]
+
+- name: Deploy the pipeline
+  hosts: server
+  become: true
+  roles: [pipeline]

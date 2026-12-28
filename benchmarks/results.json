@@ -1,0 +1,99 @@
+{
+  "environment": {
+    "date": "2026-12-28",
+    "host": "Darwin arm64, 12 cores",
+    "docker_cpus": 12,
+    "docker_memory_gib": 7.7,
+    "ml_server_replicas": 1
+  },
+  "throughput": [
+    {
+      "workers": 1,
+      "images_per_run": 1000,
+      "median_images_per_second": 138.62,
+      "all_runs": [
+        138.62,
+        127.63,
+        146.18
+      ],
+      "missing": 0,
+      "duplicates": 0
+    },
+    {
+      "workers": 2,
+      "images_per_run": 1000,
+      "median_images_per_second": 223.45,
+      "all_runs": [
+        232.91,
+        223.45,
+        221.16
+      ],
+      "missing": 0,
+      "duplicates": 0
+    },
+    {
+      "workers": 4,
+      "images_per_run": 1000,
+      "median_images_per_second": 311.14,
+      "all_runs": [
+        311.14,
+        315.15,
+        297.83
+      ],
+      "missing": 0,
+      "duplicates": 0
+    },
+    {
+      "workers": 8,
+      "images_per_run": 1000,
+      "median_images_per_second": 265.22,
+      "all_runs": [
+        255.16,
+        271.25,
+        265.22
+      ],
+      "missing": 0,
+      "duplicates": 0
+    }
+  ],
+  "steady_load": {
+    "workers": 4,
+    "rate": 50,
+    "images_sent": 1000,
+    "results_received": 1000,
+    "send_failures": 0,
+    "missing_results": 0,
+    "duplicate_results": 0,
+    "success_percent": 100.0,
+    "duration_seconds": 19.989,
+    "throughput_images_per_second": 50.03,
+    "latency_ms": {
+      "p50": 14.7,
+      "p95": 16.5,
+      "p99": 361.9,
+      "max": 519.8
+    },
+    "accuracy": 0.806
+  },
+  "worker_failure": {
+    "other_workers_that_crashed": 0,
+    "workers": 4,
+    "rate": 50,
+    "fault": "SIGKILL one worker about 8 s in, restart it 5 s later",
+    "images_sent": 1250,
+    "results_received": 1250,
+    "send_failures": 0,
+    "missing_results": 0,
+    "duplicate_results": 0,
+    "success_percent": 100.0,
+    "duration_seconds": 24.991,
+    "throughput_images_per_second": 50.02,
+    "latency_ms": {
+      "p50": 15.2,
+      "p95": 5439.7,
+      "p99": 9019.7,
+      "max": 10190.5
+    },
+    "accuracy": 0.8136
+  }
+}

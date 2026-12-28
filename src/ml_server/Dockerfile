@@ -1,37 +1,14 @@
-# Use an official Python runtime as a parent image
-FROM python:3.9-slim
-
-# Set the working directory in the container
-WORKDIR /src
-
-# Kafka IP address
-ARG KAFKA_IP
-
-# Set environment variable for runtime
-ENV KAFKA_IP=${KAFKA_IP}
-
-# Install necessary system libraries
-RUN apt-get update && \
-    apt-get install --no-install-recommends -y \
-    build-essential \
-    libjpeg-dev \
-    && rm -rf /var/lib/apt/lists/*
-
-# Install Python dependencies
-RUN pip install --no-cache-dir \
-    torch torchvision \
-    Flask \
-    confluent-kafka \
-    Pillow \
-    pymongo
-
-# Copy the current directory contents into the container at /src
-COPY . /src
-
-# Expose port for Flask application
-EXPOSE 9092
+# Build context: src/
+FROM python:3.12-slim
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/app
+WORKDIR /app
+RUN pip install --no-cache-dir torch==2.16.0 --index-url https://download.pytorch.org/whl/cpu
+COPY ml_server/requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY common/ common/
+COPY ml_server/ ./
+USER 10001
 EXPOSE 5000
-
-# Set the default command to run the script with arguments passed in
-CMD python ml_server.py "$KAFKA_IP"
-
+# One process keeps a single copy of the model and one metrics registry.
+# Scale with replicas instead of gunicorn workers.
+CMD ["gunicorn", "--bind=0.0.0.0:5000", "--workers=1", "--threads=8", "--timeout=30", "--worker-tmp-dir=/dev/shm", "--no-control-socket", "ml_server:create_app()"]

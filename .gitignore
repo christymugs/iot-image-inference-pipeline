@@ -3,3 +3,16 @@ venv/
 .config/
 *.pem
 .DS_Store
+.env
+secrets.env
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+/data/
+/results/
+.terraform/
+*.tfstate*
+*.tfvars
+!*.tfvars.example
+ansible/inventory.ini
+kubeconfig

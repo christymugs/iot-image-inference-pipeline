@@ -1,0 +1,10 @@
+---
+- name: Join the cluster
+  ansible.builtin.command:
+    cmd: /usr/local/sbin/install-k3s.sh agent --node-ip {{ node_ip }}
+    creates: /etc/systemd/system/k3s-agent.service
+  environment:
+    INSTALL_K3S_VERSION: "{{ k3s_version }}"
+    K3S_URL: "https://{{ hostvars[groups['server'][0]].node_ip }}:6443"
+    K3S_TOKEN: "{{ hostvars[groups['server'][0]].k3s_server_token.content | b64decode | trim }}"
+  no_log: true
