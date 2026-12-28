@@ -1,0 +1,14 @@
+# Only the database writer may reach MongoDB.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mongodb-ingress
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: mongodb}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app.kubernetes.io/name: db-consumer}
+      ports: [{port: 27017}]

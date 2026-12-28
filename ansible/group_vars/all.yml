@@ -1,0 +1,4 @@
+---
+k3s_version: v1.31.4+k3s1
+pipeline_overlay: cloud
+pipeline_remote_dir: /opt/iot-pipeline

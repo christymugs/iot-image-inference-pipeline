@@ -1,0 +1,20 @@
+{
+  "model": "CifarResNet (ResNet-20 layout, width 32)",
+  "parameters": 1084586,
+  "classes": [
+    "airplane",
+    "automobile",
+    "bird",
+    "cat",
+    "deer",
+    "dog",
+    "frog",
+    "horse",
+    "ship",
+    "truck"
+  ],
+  "epochs": 24,
+  "seed": 0,
+  "test_accuracy_clean": 0.8907,
+  "test_accuracy_camera_blur_jpeg": 0.8275
+}

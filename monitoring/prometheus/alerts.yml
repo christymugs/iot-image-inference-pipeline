@@ -1,0 +1,20 @@
+groups:
+  - name: iot-pipeline
+    rules:
+      - alert: DeadLetteredImages
+        expr: increase(inference_messages_total{outcome="dead_letter"}[5m]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: Images are being sent to the dead-letter topic
+      - alert: InferenceBacklog
+        expr: sum(kafka_consumergroup_lag{consumergroup="inference-workers"}) > 1000
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: Inference workers are more than 1000 images behind
+      - alert: PipelineTargetDown
+        expr: up == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.job }} on {{ $labels.instance }} is down"

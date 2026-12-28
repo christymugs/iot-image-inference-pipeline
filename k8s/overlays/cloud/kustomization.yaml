@@ -1,0 +1,35 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: iot-pipeline
+resources:
+  - ../../base
+  - ../../../monitoring
+secretGenerator:
+  - name: pipeline-secrets
+    envs: [secrets.env]
+# Point these at your registry, for example with `kustomize edit set image`.
+images:
+  - name: iot-pipeline/ml-server
+    newName: ghcr.io/christymugs/iot-image-inference-pipeline/ml-server
+    newTag: v1.0.0
+  - name: iot-pipeline/inference-consumer
+    newName: ghcr.io/christymugs/iot-image-inference-pipeline/inference-consumer
+    newTag: v1.0.0
+  - name: iot-pipeline/db-consumer
+    newName: ghcr.io/christymugs/iot-image-inference-pipeline/db-consumer
+    newTag: v1.0.0
+replicas:
+  - {name: ml-server, count: 2}
+  - {name: inference-consumer, count: 4}
+patches:
+  # Spread ML replicas over the nodes instead of pinning them to named VMs.
+  - target: {kind: Deployment, name: ml-server}
+    patch: |
+      - op: add
+        path: /spec/template/spec/topologySpreadConstraints
+        value:
+          - maxSkew: 1
+            topologyKey: kubernetes.io/hostname
+            whenUnsatisfiable: ScheduleAnyway
+            labelSelector:
+              matchLabels: {app.kubernetes.io/name: ml-server}

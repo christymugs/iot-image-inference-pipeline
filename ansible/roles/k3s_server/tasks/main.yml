@@ -1,0 +1,18 @@
+---
+- name: Install the k3s server
+  ansible.builtin.command:
+    cmd: /usr/local/sbin/install-k3s.sh server --node-ip {{ node_ip }} --disable traefik
+    creates: /etc/systemd/system/k3s.service
+  environment:
+    INSTALL_K3S_VERSION: "{{ k3s_version }}"
+
+- name: Wait for the join token
+  ansible.builtin.wait_for:
+    path: /var/lib/rancher/k3s/server/node-token
+    timeout: 120
+
+- name: Read the join token
+  ansible.builtin.slurp:
+    src: /var/lib/rancher/k3s/server/node-token
+  register: k3s_server_token
+  no_log: true
