@@ -1,0 +1,33 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inference-consumer-deployment
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: inference-consumer
+  template:
+    metadata:
+      labels:
+        app: inference-consumer
+    spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: node-role.kubernetes.io/team1_vm3
+                operator: In
+                values:
+                - "true"
+      containers:
+      - name: inference-consumer
+        image: team1-vm1:5000/inference-consumer
+        ports:
+        - containerPort: 80
+        env:
+        - name: KAFKA_IP
+          value: "kafka-service.kafka.svc.cluster.local"
+        - name: ML_IP
+          value: "ml-server-service"

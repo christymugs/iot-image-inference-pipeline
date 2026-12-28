@@ -1,0 +1,15 @@
+---
+- name: "Check if clouds.yaml file exists"
+  stat:
+    path: .config/openstack/clouds.yaml  # Adjust the path if needed
+  register: clouds_yaml_file
+
+- name: "Fail if clouds.yaml is not found"
+  fail:
+    msg: "The clouds.yaml file is not defined. Exiting the play."
+  when: not clouds_yaml_file.stat.exists
+
+- name: "Debug: All required variables are defined"
+  debug:
+    msg: "clouds.yaml file exists!"
+  when: clouds_yaml_file.stat.exists

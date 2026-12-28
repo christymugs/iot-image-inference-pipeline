@@ -1,0 +1,21 @@
+- name: Build Docker image for db_consumer
+  ansible.builtin.docker_image:
+    name: db_consumer_image
+    source: build
+    build:
+      path: "/home/cc/src/db_consumer/"
+      args:
+        KAFKA_IP: "{{ hostvars['team1_vm2'].ansible_host }}"
+        DB_IP: "{{ hostvars['team1_vm3'].ansible_host }}"
+  become: yes
+
+- name: Run db_consumer container
+  ansible.builtin.docker_container:
+    name: db_consumer_container
+    image: db_consumer_image
+    state: started
+    restart_policy: always
+    env:
+      KAFKA_IP: "{{ hostvars['team1_vm2'].ansible_host }}"
+      DB_IP: "{{ hostvars['team1_vm3'].ansible_host }}"
+  become: yes

@@ -1,0 +1,145 @@
+---
+- name: Install required packages for Docker
+  ansible.builtin.apt:
+    name:
+      - apt-transport-https
+      - ca-certificates
+      - curl
+      - software-properties-common
+    state: present
+
+- name: Ensure /root/.gnupg exists with correct permissions
+  ansible.builtin.file:
+    path: /root/.gnupg
+    state: directory
+    owner: root
+    group: root
+    mode: '0700'
+  become: yes
+
+- name: Add Docker's official GPG key
+  ansible.builtin.apt_key:
+    url: https://download.docker.com/linux/ubuntu/gpg
+    state: present
+
+- name: Add Docker APT repository
+  ansible.builtin.apt_repository:
+    repo: "deb [arch=amd64] https://download.docker.com/linux/ubuntu {{ ansible_distribution_release }} stable"
+    state: present
+
+- name: Wait for dpkg lock to be released before installing docker
+  shell: "while fuser /var/lib/dpkg/lock-frontend >/dev/null 2>&1; do sleep 10; done"
+  become: yes
+
+- name: Install Docker
+  ansible.builtin.apt:
+    name: docker-ce
+    state: latest
+  register: result  # Capture the result of the apt task
+  retries: 5        # Try 5 times
+  delay: 30         # Wait for 30 seconds between retries
+  become: yes
+  until: result is succeeded
+
+- name: Ensure Docker service is started
+  ansible.builtin.service:
+    name: docker
+    state: started
+    enabled: yes
+
+- name: Run a private Docker registry container
+  ansible.builtin.docker_container:
+    name: registry
+    image: registry:2
+    state: started
+    restart_policy: always
+    published_ports:
+      - "5001:5001"
+    volumes:
+      - /var/lib/registry:/var/lib/registry
+  when: inventory_hostname == 'team1_vm1'
+
+- name: Add registry mirror to config.toml
+  blockinfile:
+    path: /etc/containerd/config.toml
+    insertafter: "[plugins.\"io.containerd.grpc.v1.cri\".registry.mirrors]"
+    block: |
+      [plugins."io.containerd.grpc.v1.cri".registry.mirrors."localhost:5001"]
+        endpoint = ["http://localhost:5001"]
+
+- name: Restart containerd
+  service:
+    name: containerd
+    state: restarted
+
+- name: Restart Docker
+  service:
+    name: docker
+    state: restarted
+
+# run these below in case docker is already installed
+# - name: Get running Docker container IDs
+#   command: docker ps -q
+#   register: running_containers
+#   become: yes
+
+# - name: Debug running container IDs
+#   debug:
+#     var: running_containers.stdout_lines
+
+# Stop all running Docker containers
+# - name: Stop all running Docker containers
+#   community.general.docker_container:
+#     name: "{{ item }}"
+#     state: stopped
+#   loop: "{{ running_containers.stdout_lines }}"
+#   when: running_containers.stdout_lines | length > 0
+#   ignore_errors: yes
+#   become: yes
+
+# # Get all Docker container IDs (including stopped ones)
+# - name: Get all Docker container IDs
+#   command: sudo docker ps -a -q
+#   register: all_containers
+#   become: yes
+
+# - name: Debug all container IDs
+#   debug:
+#     var: all_containers.stdout_lines
+
+# # Remove all Docker containers
+# - name: Remove all Docker containers
+#   community.general.docker_container:
+#     name: "{{ item }}"
+#     state: absent
+#   loop: "{{ all_containers.stdout_lines }}"
+#   when: all_containers.stdout_lines | length > 0
+#   ignore_errors: yes
+#   become: yes
+
+# - name: Get list of Docker images
+#   ansible.builtin.command: "sudo docker images -q"
+#   register: image_list
+#   become: yes
+
+# - name: Debug image list output
+#   debug:
+#     msg: 
+#       - "stdout: {{ image_list.stdout }}"
+#       - "stderr: {{ image_list.stderr }}"
+#       - "return code: {{ image_list.rc }}"
+
+# - name: Remove Docker images and their child images if any exist
+#   ansible.builtin.shell: |
+#     for image in {{ image_list.stdout_lines | join(' ') }}; do
+#       docker rmi -f $image || true
+#       docker images --filter since=$image -q | xargs -r docker rmi -f || true
+#     done
+#   when: image_list.stdout_lines | length > 0
+#   become: yes
+#   async: 3600
+#   poll: 0
+#   ignore_errors: yes
+#   register: remove_images_task
+
+...

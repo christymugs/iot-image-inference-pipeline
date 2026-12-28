@@ -1,0 +1,249 @@
+- name: Clean the APT cache
+  ansible.builtin.command: apt-get clean
+  become: yes
+
+- name: Update apt cache
+  ansible.builtin.apt:
+    update_cache: yes
+  become: true
+
+# This playbook will install some packages on cloud VM
+- name: Install Python
+  ansible.builtin.apt:
+    name: python3
+    state: latest
+  become: true
+  register: install_python_result
+  retries: 5
+  delay: 30  # Wait 30 seconds between retries if necessary
+  until: install_python_result is succeeded
+  ignore_errors: true  # Allow retries even if it fails initially
+
+- name: Wait for dpkg lock to be released
+  shell: "while fuser /var/lib/dpkg/lock-frontend >/dev/null 2>&1; do sleep 10; done"
+  become: true
+
+- name: Install Python after lock is released
+  ansible.builtin.apt:
+    name: python3
+    state: latest
+  become: true
+
+- name: Ensure pip for Python 3 is installed
+  ansible.builtin.apt:
+    name: python3-pip
+    state: latest
+  become: true
+  register: install_pip_result
+  retries: 5
+  delay: 30
+  until: install_pip_result is succeeded
+  ignore_errors: true
+
+- name: Wait for dpkg lock to be released before installing pip
+  shell: "while fuser /var/lib/dpkg/lock-frontend >/dev/null 2>&1; do sleep 10; done"
+  become: true
+
+- name: Install pip after lock is released
+  ansible.builtin.apt:
+    name: python3-pip
+    state: latest
+  become: true
+
+- name: Wait for dpkg lock to be released before installing libssl
+  shell: "while fuser /var/lib/dpkg/lock-frontend >/dev/null 2>&1; do sleep 10; done"
+  become: true
+  when: inventory_hostname in ['team1_vm3']
+
+- name: Download libssl1.1 package
+  ansible.builtin.get_url:
+    url: http://archive.ubuntu.com/ubuntu/pool/main/o/openssl/libssl1.1_1.1.1f-1ubuntu2_amd64.deb
+    dest: /tmp/libssl1.1_1.1.1f-1ubuntu2_amd64.deb
+  when: inventory_hostname in ['team1_vm3']
+
+- name: Install libssl1.1 package
+  ansible.builtin.apt:
+    deb: /tmp/libssl1.1_1.1.1f-1ubuntu2_amd64.deb
+    state: present
+  register: ssl_install_result
+  retries: 5
+  delay: 30
+  until: ssl_install_result is succeeded
+  when: inventory_hostname in ['team1_vm3']
+
+- name: Wait for dpkg lock to be released before installing mongoDB
+  shell: "while fuser /var/lib/dpkg/lock-frontend >/dev/null 2>&1; do sleep 10; done"
+  become: true
+  when: inventory_hostname in ['team1_vm3']
+
+- name: Import MongoDB GPG key
+  ansible.builtin.apt_key:
+    url: https://www.mongodb.org/static/pgp/server-8.0.asc
+    state: present
+  become: true
+  when: inventory_hostname in ['team1_vm3']
+
+- name: Create MongoDB repository for 8.0
+  ansible.builtin.apt_repository:
+    repo: "deb [ arch=amd64,arm64 ] https://repo.mongodb.org/apt/ubuntu focal/mongodb-org/8.0 multiverse"
+    state: present
+  become: true
+  when: inventory_hostname in ['team1_vm3']
+
+- name: Install MongoDB 8.0 packages
+  ansible.builtin.apt:
+    name: mongodb-org=8.0.0
+    state: present
+  become: true
+  ignore_errors: true
+  when: inventory_hostname in ['team1_vm3']
+
+- name: Update Package Index
+  ansible.builtin.apt:
+    update_cache: yes
+  become: true
+  when: inventory_hostname in ['team1_vm3']
+
+- name: Install MongoDB Shell (mongosh)
+  ansible.builtin.apt:
+    name: mongodb-org-shell
+    state: present
+  become: yes
+  ignore_errors: true
+  when: inventory_hostname in ['team1_vm3']
+
+- name: Ensure MongoDB is started and enabled on boot
+  ansible.builtin.systemd:
+    name: mongod
+    enabled: true
+    state: started
+  become: true
+  delegate_to: team1_vm3 
+  when: inventory_hostname in ['team1_vm3']
+  
+- name: Update MongoDB bindIp in configuration
+  ansible.builtin.replace:
+    path: /etc/mongod.conf
+    regexp: '^\\s*bindIp:.*$'  # Match the existing bindIp line
+    replace: "  bindIp: 127.0.0.1,{{ hostvars['team1_vm3'].ansible_host }}"  # Update with new value
+  become: true
+  when: inventory_hostname in ['team1_vm3']  # Ensure this runs only on the MongoDB host
+
+- name: Create MongoDB admin user
+  shell: |
+    mongosh admin --eval "db.createUser({user: 'team1', pwd: 'team1', roles: [{role: 'readWrite', db: 'admin'}]})"
+  ignore_errors: true
+  when: inventory_hostname in ['team1_vm3']
+
+# Run in case VM already exists
+
+- name: Debug - Hostname is
+  ansible.builtin.debug:
+    msg: "The host of the VM is: {{ ansible_host }}"
+
+- name: Remove src directory using rm command
+  ansible.builtin.command:
+    cmd: "rm -rf /home/cc/src/"  # Use absolute path for clarity
+  become: true
+  register: rm_result
+  ignore_errors: false  # Ensure it fails if rm fails
+
+- name: List all files in /home/cc/src directory
+  ansible.builtin.command:
+    cmd: "ls -a /home/cc/src"
+  register: ls_output
+  ignore_errors: true
+
+- name: Show the result of ls -a command
+  ansible.builtin.debug:
+    msg: "The files and directories for {{ansible_host}} in /home/cc/src are: {{ ls_output.stdout }}"
+  ignore_errors: true
+
+- name: Create src directory
+  ansible.builtin.file:
+    path: /home/cc/src/  # Absolute path
+    state: directory
+    mode: '0755'
+
+- name: List all files in /home/cc/src directory
+  ansible.builtin.command:
+    cmd: "ls -a /home/cc/src"
+  register: ls_output
+
+- name: Show the result of ls -a command
+  ansible.builtin.debug:
+    msg: "The files and directories in /home/cc/src are: {{ ls_output.stdout }}"
+
+- name: Create db_consumer directory
+  ansible.builtin.file:
+    path: /home/cc/src/db_consumer/
+    state: directory
+    mode: '0755'
+  become: true
+  when: inventory_hostname in ['team1_vm4']
+
+
+- name: Create iot_camera directory
+  ansible.builtin.file:
+    path: /home/cc/src/iot_camera/
+    state: directory
+    mode: '0755'
+  become: true  
+- name: Create inference_consumer directory
+  ansible.builtin.file:
+    path: /home/cc/src/inference_consumer/
+    state: directory
+    mode: '0755'
+  when: inventory_hostname in ['team1_vm3']
+  become: true
+- name: Create ml_server directory
+  ansible.builtin.file:
+    path: /home/cc/src/ml_server/
+    state: directory
+    mode: '0755'
+  become: true
+  when: inventory_hostname in ['team1_vm4']
+
+- name: Copy db_consumer directory to remote VM
+  ansible.builtin.copy:
+    src: ./src/db_consumer/
+    dest: "/home/cc/src/db_consumer/"
+    remote_src: no
+  become: true
+  when: inventory_hostname in ['team1_vm4']
+
+- name: Copy inference_consumer directory to remote VM
+  ansible.builtin.copy:
+    src: ./src/inference_consumer/
+    dest: "/home/cc/src/inference_consumer/"
+    remote_src: no
+  become: true
+  when: inventory_hostname in ['team1_vm3']
+
+- name: Copy iot_camera directory to remote VM
+  ansible.builtin.copy:
+    src: ./src/iot_camera/
+    dest: "/home/cc/src/iot_camera/"
+    remote_src: no
+  become: true
+- name: Copy ml_server directory to remote VM
+  ansible.builtin.copy:
+    src: ./src/ml_server/
+    dest: "/home/cc/src/ml_server/"
+    remote_src: no
+  become: true
+  when: inventory_hostname in ['team1_vm4']
+
+
+- name: List all files in /home/cc/src directory
+  ansible.builtin.command:
+    cmd: "ls -a /home/cc/src"
+  register: ls_output
+
+- name: Show the result of ls -a command
+  ansible.builtin.debug:
+    msg: "The files and directories in /home/cc/src are: {{ ls_output.stdout }}"
+
+- name: Update apt cache
+  ansible.builtin.apt:
+    update_cache: yes

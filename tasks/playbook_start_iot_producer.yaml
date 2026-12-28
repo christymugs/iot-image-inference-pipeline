@@ -1,0 +1,22 @@
+---
+- name: Build Docker image for iot_camera
+  ansible.builtin.docker_image:
+    name: iot_camera_image
+    source: build
+    build:
+      path: "/home/cc/src/iot_camera/"
+      args:
+        KAFKA_IP: "{{ hostvars['team1_vm2'].ansible_host }}"
+  become: yes
+
+- name: Run iot_camera container
+  ansible.builtin.docker_container:
+    name: iot_camera_container
+    image: iot_camera_image
+    state: started
+    restart_policy: always
+    command: python /src/iot_camera/iot_camera.py "{{ hostvars['team1_vm2'].ansible_host }}"
+    volumes:
+      - /home/cc/src/iot_camera:/src/  # Mounting the directory for the script
+  become: yes
+...

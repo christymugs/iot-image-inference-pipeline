@@ -1,0 +1,23 @@
+---
+- name: Build Docker image for inference_consumer
+  ansible.builtin.docker_image:
+    name: inference_consumer_image
+    source: build
+    build:
+      path: "/home/cc/src/inference_consumer/"
+      args:
+        KAFKA_IP: "{{ hostvars['team1_vm2'].ansible_host }}"
+        ML_IP: "{{ hostvars['team1_vm4'].ansible_host }}"
+  become: yes
+
+- name: Run inference_consumer container
+  ansible.builtin.docker_container:
+    name: inference_consumer_container
+    image: inference_consumer_image
+    state: started
+    restart_policy: always
+    env:
+      KAFKA_IP: "{{ hostvars['team1_vm2'].ansible_host }}"
+      ML_IP: "{{ hostvars['team1_vm4'].ansible_host }}"
+  become: yes
+...

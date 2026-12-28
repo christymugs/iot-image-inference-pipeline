@@ -1,0 +1,23 @@
+---
+# this currently doesn't work as intended, but it is the steps to get the env up and running
+
+- name: Manage OpenStack Client Configuration
+  hosts: localhost
+  become: true
+  tasks:
+    - name: Ensure OS_CLIENT_CONFIG_FILE is set in the activate file
+      ansible.builtin.lineinfile:
+        path: venv/bin/activate
+        line: 'export OS_CLIENT_CONFIG_FILE=.config/openstack/clouds.yaml'
+        state: present
+      become: yes
+
+    - name: Activate the virtual environment
+      ansible.builtin.shell: |
+        bash -c "source venv/bin/activate && echo 'Activated virtual environment'"
+      register: activate_output
+
+
+    - name: Display activation message
+      ansible.builtin.debug:
+        var: activate_output.stdout

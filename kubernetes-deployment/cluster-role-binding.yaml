@@ -1,0 +1,63 @@
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: flannel-role-binding
+  namespace: kube-flannel
+subjects:
+- kind: User
+  name: "team1-vm2"
+  apiGroup: rbac.authorization.k8s.io
+- kind: User
+  name: "team1-vm3"
+  apiGroup: rbac.authorization.k8s.io
+- kind: User
+  name: "team1-vm4"
+  apiGroup: rbac.authorization.k8s.io
+- kind: ServiceAccount
+  name: "flannel"
+  namespace: kube-flannel
+roleRef:
+  kind: ClusterRole
+  name: flannel-role  # Name of the Role defined in the kube-flannel namespace
+  apiGroup: rbac.authorization.k8s.io
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: pod-mirror-creator-binding
+subjects:
+- kind: User
+  name: "team1-vm2"
+  apiGroup: rbac.authorization.k8s.io
+- kind: User
+  name: "team1-vm3"
+  apiGroup: rbac.authorization.k8s.io
+- kind: User
+  name: "team1-vm4"
+  apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: ClusterRole
+  name: pod-mirror-creator  # Name of the ClusterRole
+  apiGroup: rbac.authorization.k8s.io
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: cluster-admin-binding
+subjects:
+- kind: User
+  name: "team1-vm2"
+  apiGroup: rbac.authorization.k8s.io
+- kind: User
+  name: "team1-vm3"
+  apiGroup: rbac.authorization.k8s.io
+- kind: User
+  name: "team1-vm4"
+  apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: ClusterRole
+  name: cluster-admin  # Binding the users to the cluster-admin ClusterRole
+  apiGroup: rbac.authorization.k8s.io

@@ -1,0 +1,25 @@
+ # Extract IP addresses from the create results
+    - name: Extract IP addresses from created VMs
+      set_fact:
+        vm_ips: "{{ vm_ips | default({}) | combine({item.server.name: (item.server.addresses | dict2items | map(attribute='value') | list | first | map(attribute='addr') | list)}) }}"
+      loop: "{{ create.results }}"
+  
+    # Display VM IP addresses for confirmation
+    - name: Display VM IP addresses
+      debug:
+        var: vm_ips
+  
+    # Step 3: Write VM IP addresses to inventory.ini
+    - name: Add VM IP addresses to inventory.ini
+      lineinfile:
+        path: inventory.ini
+        line: "{{ item.key }} ansible_host={{ item.value[0] }}"
+        insertafter: "# Dynamically added VM IPs will appear here"
+      loop: "{{ vm_ips | dict2items }}"
+
+    - name: Add VM IP addresses to in-memory inventory
+      ansible.builtin.add_host:
+        name: "{{ item.key }}"
+        ansible_host: "{{ item.value[0] }}"
+      loop: "{{ vm_ips | dict2items }}"
+

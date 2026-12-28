@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: db-consumer-deployment
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: db-consumer
+  template:
+    metadata:
+      labels:
+        app: db-consumer
+    spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: node-role.kubernetes.io/team1_vm4
+                operator: In
+                values:
+                - "true"
+      containers:
+      - name: db-consumer
+        image: team1-vm1:5000/db-consumer
+        ports:
+        - containerPort: 80  # Adjust the port as necessary
+        env:
+        - name: KAFKA_IP
+          value: "kafka-service.kafka.svc.cluster.local"  # Replace with your Kafka IP
+        - name: DB_IP
+          value: "mongodb"  # Replace with your DB IP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: db-consumer-service
+spec:
+  selector:
+    app: db-consumer
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 80
+  type: ClusterIP
